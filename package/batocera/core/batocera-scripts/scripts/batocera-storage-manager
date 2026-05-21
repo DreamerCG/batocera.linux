@@ -403,15 +403,25 @@ handle_partition_event() {
     fi
 
     # Comprehensive Android/Qualcomm check
+    # Avoid false positives on external USB drives using generic GPT labels like "userdata"
+    # Fix By DreamerCG 20.05.2026
     shopt -s nocasematch
     local combined_test="$label $part_label"
-    
-    if [[ "$combined_test" =~ $android_regex ]]; then
-        shopt -u nocasematch
-        log_msg "SKIP: [$devname] Android system partition detected (Label: $label, PartLabel: $part_label)."
-        exit 0
+
+    # Detect transport type
+    local transport=""
+    transport=$(lsblk -ndo TRAN "/dev/$parent" 2>/dev/null)
+
+    # Only apply aggressive Android filtering on internal devices
+    if [[ "$transport" != "usb" ]]; then
+        if [[ "$combined_test" =~ $android_regex ]]; then
+            shopt -u nocasematch
+            log_msg "SKIP: [$devname] Android system partition detected (Label: $label, PartLabel: $part_label)."
+            exit 0
+        fi
     fi
-    shopt -u nocasematch
+
+    shopt -u nocasematch   
 
     # Attempt to mount
     mount_partition "$part_dev" "$ignore_auto" "$pending_flag"
